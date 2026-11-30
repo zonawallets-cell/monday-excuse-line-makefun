@@ -6,29 +6,17 @@ $MAKEFUN_OUTPUT_DIR/entry.txt (default /output).
 Pure Python standard library. Deterministic: the same line every run.
 The line is validated in code against the bounty gate before writing:
 UTF-8 text, 1 to 160 characters, not only white space, exactly one line.
-The write is atomic (temp file + replace) and the bytes on disk are
-verified against the validated line before the program exits.
+The write is direct (no temp file in the output folder) and the bytes on
+disk are verified against the validated line before the program exits.
 """
 
 import os
-import tempfile
 
 
 def _write_entry(path: str, content: str) -> None:
-    """Write atomically (temp file + replace) so a killed run can never
-    leave a partial entry.txt behind, then verify the bytes on disk."""
-    directory = os.path.dirname(path) or "."
-    fd, tmp_path = tempfile.mkstemp(prefix=".entry-", dir=directory)
-    try:
-        with os.fdopen(fd, "w", encoding="utf-8", newline="") as f:
-            f.write(content)
-        os.replace(tmp_path, path)
-    except BaseException:
-        try:
-            os.unlink(tmp_path)
-        except OSError:
-            pass
-        raise
+    """Write the entry directly to entry.txt, then verify the bytes on disk."""
+    with open(path, "wb") as f:
+        f.write(content.encode("utf-8"))
     with open(path, "rb") as f:
         written = f.read()
     if written != content.encode("utf-8"):
